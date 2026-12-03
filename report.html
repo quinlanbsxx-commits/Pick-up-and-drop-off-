@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายงาน | ระบบทะเบียนหนังสือรับ-ส่ง</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="appTopbar"></header>
+
+  <div class="app-shell">
+    <aside id="appSidebar"></aside>
+
+    <main class="main-content">
+      <div class="page-header no-print">
+        <div class="page-header-text">
+          <h2>รายงานทะเบียนหนังสือ</h2>
+          <p>รายงานหนังสือรับรายเดือน รายงานหนังสือส่งรายเดือน รายงานประจำปี ส่งออก Excel / PDF และพิมพ์ทะเบียน</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-success" id="exportExcelBtn">ส่งออก Excel (.xls)</button>
+          <button type="button" class="btn btn-primary" id="printReportBtn">พิมพ์ทะเบียน / บันทึก PDF</button>
+        </div>
+      </div>
+
+      <!-- Report Mode Tabs -->
+      <div class="tabs no-print" id="reportTabs">
+        <button type="button" class="tab-btn active" data-mode="MONTHLY_RECEIVE">รายงานหนังสือรับรายเดือน</button>
+        <button type="button" class="tab-btn" data-mode="MONTHLY_SEND">รายงานหนังสือส่งรายเดือน</button>
+        <button type="button" class="tab-btn" data-mode="ANNUAL">รายงานประจำปี</button>
+      </div>
+
+      <!-- Filter Card -->
+      <section class="card no-print">
+        <div class="card-body">
+          <form id="reportFilterForm" class="filter-grid">
+            <div class="form-group" id="monthFilterGroup">
+              <label class="form-label">เดือน</label>
+              <select id="reportMonth" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">ปี พ.ศ.</label>
+              <select id="reportYear" class="form-control"></select>
+            </div>
+            <div class="form-group" id="annualTypeGroup" style="display:none;">
+              <label class="form-label">ประเภทข้อมูล</label>
+              <select id="reportAnnualType" class="form-control">
+                <option value="ALL">ทั้งหมด (รับ + ส่ง)</option>
+                <option value="RECEIVE">หนังสือรับเท่านั้น</option>
+                <option value="SEND">หนังสือส่งเท่านั้น</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <button type="submit" class="btn btn-primary">แสดงรายงาน</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Print Official Header -->
+      <div class="print-only-header">
+        <h2 id="printOrgName">สำนักงานทะเบียนหนังสือราชการ</h2>
+        <p id="printReportTitle">รายงานทะเบียนหนังสือ</p>
+      </div>
+
+      <!-- Annual Monthly Summary Card (visible only in ANNUAL mode) -->
+      <section class="card" id="annualSummaryCard" style="display:none;">
+        <div class="card-header">
+          <h3 class="card-title" id="annualSummaryTitle">สรุปยอดรายเดือนประจำปี</h3>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>เดือน</th>
+                <th>หนังสือรับ (เรื่อง)</th>
+                <th>หนังสือส่ง (เรื่อง)</th>
+                <th>รวมทั้งหมด (เรื่อง)</th>
+              </tr>
+            </thead>
+            <tbody id="annualSummaryBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Detail Ledger Table -->
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title" id="reportTableTitle">รายละเอียดทะเบียนหนังสือ</h3>
+          <span class="badge badge-receive" id="reportTotalBadge">0 รายการ</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr id="reportTableHead"></tr>
+            </thead>
+            <tbody id="reportTableBody">
+              <tr><td colspan="7" class="empty-state">กำลังโหลดรายงาน...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="print-only-footer">
+        <div>ลงชื่อ .................................................... เจ้าหน้าที่สารบรรณ</div>
+        <div>พิมพ์เมื่อ: <span id="printTimestamp"></span></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    (function () {
+      var activeMode = 'MONTHLY_RECEIVE';
+      var currentReportData = null;
+
+      var monthSel = document.getElementById('reportMonth');
+      var yearSel = document.getElementById('reportYear');
+
+      function initSelectors() {
+        var nowMonth = new Date().getMonth() + 1;
+        App.THAI_MONTHS_FULL.forEach(function (name, idx) {
+          var opt = document.createElement('option');
+          opt.value = String(idx + 1);
+          opt.textContent = name;
+          if (idx + 1 === nowMonth) opt.selected = true;
+          monthSel.appendChild(opt);
+        });
+
+        var nowYearBE = new Date().getFullYear() + 543;
+        for (var y = nowYearBE + 1; y >= nowYearBE - 5; y--) {
+          var yOpt = document.createElement('option');
+          yOpt.value = String(y);
+          yOpt.textContent = 'พ.ศ. ' + y;
+          if (y === nowYearBE) yOpt.selected = true;
+          yearSel.appendChild(yOpt);
+        }
+      }
+
+      function updateModeUi() {
+        document.querySelectorAll('#reportTabs .tab-btn').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-mode') === activeMode);
+        });
+        var isAnnual = activeMode === 'ANNUAL';
+        document.getElementById('monthFilterGroup').style.display = isAnnual ? 'none' : '';
+        document.getElementById('annualTypeGroup').style.display = isAnnual ? '' : 'none';
+        document.getElementById('annualSummaryCard').style.display = isAnnual ? '' : 'none';
+      }
+
+      async function loadReport() {
+        var tbody = document.getElementById('reportTableBody');
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">กำลังประมวลผลรายงาน...</td></tr>';
+
+        try {
+          if (activeMode === 'ANNUAL') {
+            currentReportData = await App.callApi('getAnnualReport', {
+              yearBE: yearSel.value,
+              docType: document.getElementById('reportAnnualType').value
+            });
+            renderAnnualReport(currentReportData);
+          } else {
+            var docType = activeMode === 'MONTHLY_SEND' ? 'SEND' : 'RECEIVE';
+            currentReportData = await App.callApi('getMonthlyReport', {
+              docType: docType,
+              month: monthSel.value,
+              yearBE: yearSel.value
+            });
+            renderMonthlyReport(currentReportData);
+          }
+        } catch (err) {
+          App.showToast(err.message, 'error');
+        }
+      }
+
+      function renderMonthlyReport(data) {
+        var isSend = data.docType === 'SEND';
+        var monthName = App.THAI_MONTHS_FULL[(data.month || 1) - 1] || '';
+        var title = (isSend ? 'รายงานทะเบียนหนังสือส่ง' : 'รายงานทะเบียนหนังสือรับ') +
+          ' ประจำเดือน' + monthName + ' พ.ศ. ' + data.yearBE;
+
+        document.getElementById('reportTableTitle').textContent = title;
+        document.getElementById('printOrgName').textContent = data.orgName || 'ระบบทะเบียนหนังสือรับ-ส่ง';
+        document.getElementById('printReportTitle').textContent = title;
+        document.getElementById('reportTotalBadge').textContent = (data.total || 0) + ' รายการ';
+        document.getElementById('reportTotalBadge').className = 'badge ' + (isSend ? 'badge-send' : 'badge-receive');
+
+        document.getElementById('reportTableHead').innerHTML = [
+          '<th>ที่</th>',
+          '<th>' + (isSend ? 'เลขทะเบียนส่ง' : 'เลขทะเบียนรับ') + '</th>',
+          '<th>' + (isSend ? 'วันที่ส่ง' : 'วันที่รับ') + '</th>',
+          '<th>ลงวันที่</th>',
+          '<th>หนังสือจาก</th>',
+          '<th>ชื่อเรื่อง</th>',
+          '<th>หนังสือถึง</th>',
+          '<th>สถานะ / หมายเหตุ</th>'
+        ].join('');
+
+        var items = data.items || [];
+        if (items.length === 0) {
+          document.getElementById('reportTableBody').innerHTML =
+            '<tr><td colspan="8" class="empty-state">ไม่พบข้อมูลหนังสือในเดือนที่เลือก</td></tr>';
+          return;
+        }
+
+        document.getElementById('reportTableBody').innerHTML = items.map(function (r, idx) {
+          var actionDate = isSend ? r.SEND_DATE : r.RECEIVE_DATE;
+          return [
+            '<tr>',
+            '  <td>' + (idx + 1) + '</td>',
+            '  <td class="reg-no">' + App.escapeHtml(r.REGISTER_NO) + '</td>',
+            '  <td>' + App.formatThaiDate(actionDate) + '</td>',
+            '  <td>' + App.formatThaiDate(r.BOOK_DATE) + '</td>',
+            '  <td>' + App.escapeHtml(r.BOOK_FROM) + '</td>',
+            '  <td>' + App.escapeHtml(r.SUBJECT) + '</td>',
+            '  <td>' + App.escapeHtml(r.BOOK_TO) + '</td>',
+            '  <td>' + App.escapeHtml(r.STATUS) + (r.REMARK ? '<br><small>' + App.escapeHtml(r.REMARK) + '</small>' : '') + '</td>',
+            '</tr>'
+          ].join('');
+        }).join('');
+      }
+
+      function renderAnnualReport(data) {
+        var title = 'รายงานทะเบียนหนังสือประจำปี พ.ศ. ' + data.yearBE;
+        document.getElementById('annualSummaryTitle').textContent = 'สรุปจำนวนหนังสือรายเดือน ปี พ.ศ. ' + data.yearBE;
+        document.getElementById('reportTableTitle').textContent = 'รายละเอียดทะเบียนหนังสือประจำปี พ.ศ. ' + data.yearBE;
+        document.getElementById('printOrgName').textContent = data.orgName || 'ระบบทะเบียนหนังสือรับ-ส่ง';
+        document.getElementById('printReportTitle').textContent = title;
+        document.getElementById('reportTotalBadge').textContent = (data.totalAll || 0) + ' รายการ';
+        document.getElementById('reportTotalBadge').className = 'badge badge-receive';
+
+        var breakdown = data.monthlyBreakdown || [];
+        var summaryHtml = breakdown.map(function (row) {
+          return [
+            '<tr>',
+            '  <td>' + App.THAI_MONTHS_FULL[row.month - 1] + '</td>',
+            '  <td>' + row.receiveCount + '</td>',
+            '  <td>' + row.sendCount + '</td>',
+            '  <td><strong>' + row.total + '</strong></td>',
+            '</tr>'
+          ].join('');
+        }).join('');
+
+        summaryHtml += [
+          '<tr style="background:#f1f5f9;font-weight:700;">',
+          '  <td>รวมทั้งปี พ.ศ. ' + App.escapeHtml(data.yearBE) + '</td>',
+          '  <td>' + data.totalReceive + '</td>',
+          '  <td>' + data.totalSend + '</td>',
+          '  <td>' + data.totalAll + '</td>',
+          '</tr>'
+        ].join('');
+        document.getElementById('annualSummaryBody').innerHTML = summaryHtml;
+
+        document.getElementById('reportTableHead').innerHTML = [
+          '<th>ที่</th>',
+          '<th>ประเภท</th>',
+          '<th>เลขทะเบียน</th>',
+          '<th>วันที่รับ/ส่ง</th>',
+          '<th>หนังสือจาก</th>',
+          '<th>ชื่อเรื่อง</th>',
+          '<th>หนังสือถึง</th>',
+          '<th>สถานะ</th>'
+        ].join('');
+
+        var items = data.items || [];
+        if (items.length === 0) {
+          document.getElementById('reportTableBody').innerHTML =
+            '<tr><td colspan="8" class="empty-state">ไม่พบข้อมูลหนังสือในปีที่เลือก</td></tr>';
+          return;
+        }
+
+        document.getElementById('reportTableBody').innerHTML = items.map(function (r, idx) {
+          var isSend = r.DOC_TYPE === 'SEND';
+          return [
+            '<tr>',
+            '  <td>' + (idx + 1) + '</td>',
+            '  <td>' + (isSend ? 'หนังสือส่ง' : 'หนังสือรับ') + '</td>',
+            '  <td class="reg-no">' + App.escapeHtml(r.REGISTER_NO) + '</td>',
+            '  <td>' + App.formatThaiDate(r.ACTION_DATE || r.BOOK_DATE) + '</td>',
+            '  <td>' + App.escapeHtml(r.BOOK_FROM) + '</td>',
+            '  <td>' + App.escapeHtml(r.SUBJECT) + '</td>',
+            '  <td>' + App.escapeHtml(r.BOOK_TO) + '</td>',
+            '  <td>' + App.escapeHtml(r.STATUS) + '</td>',
+            '</tr>'
+          ].join('');
+        }).join('');
+      }
+
+      function handleExportExcel() {
+        if (!currentReportData) return;
+        var items = currentReportData.items || [];
+        if (items.length === 0) {
+          App.showToast('ไม่มีข้อมูลสำหรับส่งออก', 'warning');
+          return;
+        }
+
+        var title = document.getElementById('reportTableTitle').textContent;
+        if (activeMode === 'ANNUAL') {
+          var headersA = ['ลำดับ', 'ประเภท', 'เลขทะเบียน', 'วันที่รับ/ส่ง', 'วันที่บนหนังสือ', 'หนังสือจาก', 'ชื่อเรื่อง', 'หนังสือถึง', 'สถานะ', 'หมายเหตุ'];
+          var rowsA = items.map(function (r, i) {
+            return [
+              i + 1,
+              r.DOC_TYPE === 'SEND' ? 'หนังสือส่ง' : 'หนังสือรับ',
+              r.REGISTER_NO,
+              r.ACTION_DATE || '',
+              r.BOOK_DATE || '',
+              r.BOOK_FROM,
+              r.SUBJECT,
+              r.BOOK_TO,
+              r.STATUS,
+              r.REMARK || ''
+            ];
+          });
+          App.exportToExcel('annual-report-' + currentReportData.yearBE + '.xls', title, headersA, rowsA);
+        } else {
+          var isSend = currentReportData.docType === 'SEND';
+          var headersM = ['ลำดับ', isSend ? 'เลขทะเบียนส่ง' : 'เลขทะเบียนรับ', isSend ? 'วันที่ส่ง' : 'วันที่รับ', 'วันที่บนหนังสือ', 'หนังสือจาก', 'ชื่อเรื่อง', 'หนังสือถึง', 'สถานะ', 'หมายเหตุ'];
+          var rowsM = items.map(function (r, i) {
+            return [
+              i + 1,
+              r.REGISTER_NO,
+              (isSend ? r.SEND_DATE : r.RECEIVE_DATE) || '',
+              r.BOOK_DATE || '',
+              r.BOOK_FROM,
+              r.SUBJECT,
+              r.BOOK_TO,
+              r.STATUS,
+              r.REMARK || ''
+            ];
+          });
+          App.exportToExcel('report-' + currentReportData.docType.toLowerCase() + '-' + currentReportData.yearBE + '-' + currentReportData.month + '.xls', title, headersM, rowsM);
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', async function () {
+        await App.initShell('report');
+        initSelectors();
+        updateModeUi();
+
+        document.querySelectorAll('#reportTabs .tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activeMode = btn.getAttribute('data-mode');
+            updateModeUi();
+            loadReport();
+          });
+        });
+
+        document.getElementById('reportFilterForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          loadReport();
+        });
+
+        document.getElementById('exportExcelBtn').addEventListener('click', handleExportExcel);
+        document.getElementById('printReportBtn').addEventListener('click', function () {
+          document.getElementById('printTimestamp').textContent = App.formatThaiDateTime(new Date().toISOString());
+          window.print();
+        });
+
+        loadReport();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ภาพรวมระบบ | ระบบทะเบียนหนังสือรับ-ส่ง</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="appTopbar"></header>
+
+  <div class="app-shell">
+    <aside id="appSidebar"></aside>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div class="page-header-text">
+          <h2>ภาพรวมระบบทะเบียนหนังสือ</h2>
+          <p id="dashboardSubtitle">สรุปจำนวนหนังสือรับ-ส่ง และรายการล่าสุดในระบบ</p>
+        </div>
+        <div class="page-actions">
+          <select id="dashboardYearSelect" class="form-control" style="width:auto;" aria-label="เลือกปี พ.ศ."></select>
+          <button type="button" class="btn btn-primary" id="quickAddReceiveBtn">+ เพิ่มหนังสือรับ</button>
+          <button type="button" class="btn btn-success" id="quickAddSendBtn">+ เพิ่มหนังสือส่ง</button>
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <section class="stats-grid">
+        <div class="stat-card stat-receive">
+          <div>
+            <div class="stat-label">หนังสือรับทั้งหมด</div>
+            <div class="stat-value" id="statTotalReceive">-</div>
+            <div class="stat-sub">เลขทะเบียนถัดไป: <strong id="statNextReceive">-</strong></div>
+          </div>
+          <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </div>
+        </div>
+
+        <div class="stat-card stat-send">
+          <div>
+            <div class="stat-label">หนังสือส่งทั้งหมด</div>
+            <div class="stat-value" id="statTotalSend">-</div>
+            <div class="stat-sub">เลขทะเบียนถัดไป: <strong id="statNextSend">-</strong></div>
+          </div>
+          <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </div>
+        </div>
+
+        <div class="stat-card stat-annual">
+          <div>
+            <div class="stat-label" id="statAnnualLabel">หนังสือประจำปี พ.ศ.</div>
+            <div class="stat-value" id="statAnnualTotal">-</div>
+            <div class="stat-sub" id="statAnnualBreakdown">รับ - | ส่ง -</div>
+          </div>
+          <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Monthly Activity Chart -->
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">สถิติหนังสือรับ-ส่งรายเดือน (ปี พ.ศ. <span id="chartYearLabel">-</span>)</h3>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:var(--navy-700);"></span>หนังสือรับ</span>
+            <span><span class="legend-dot" style="background:var(--green-700);"></span>หนังสือส่ง</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="monthlyChart" class="bar-chart"></div>
+        </div>
+      </section>
+
+      <!-- Recent Documents -->
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">รายการหนังสือที่เพิ่มล่าสุด</h3>
+          <div style="display:flex;gap:8px;">
+            <a href="receive.html" class="btn btn-sm btn-secondary">ดูทะเบียนรับทั้งหมด</a>
+            <a href="send.html" class="btn btn-sm btn-secondary">ดูทะเบียนส่งทั้งหมด</a>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ประเภท</th>
+                <th>เลขทะเบียน</th>
+                <th>วันที่รับ/ส่ง</th>
+                <th>หนังสือจาก</th>
+                <th>ชื่อเรื่อง</th>
+                <th>หนังสือถึง</th>
+                <th>สถานะ</th>
+                <th>ไฟล์แนบ</th>
+              </tr>
+            </thead>
+            <tbody id="recentDocsBody">
+              <tr><td colspan="8" class="empty-state">กำลังโหลดข้อมูล...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    (function () {
+      var yearSelect = document.getElementById('dashboardYearSelect');
+      var currentYearBE = new Date().getFullYear() + 543;
+      var recentItems = [];
+      var nextReceive = '';
+      var nextSend = '';
+
+      for (var y = currentYearBE + 1; y >= currentYearBE - 4; y--) {
+        var opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = 'ปี พ.ศ. ' + y;
+        if (y === currentYearBE) opt.selected = true;
+        yearSelect.appendChild(opt);
+      }
+
+      async function loadDashboard() {
+        try {
+          var data = await App.callApi('getDashboard', { yearBE: yearSelect.value });
+          nextReceive = data.nextReceiveNo || '';
+          nextSend = data.nextSendNo || '';
+
+          document.getElementById('statTotalReceive').textContent = data.totalReceive;
+          document.getElementById('statTotalSend').textContent = data.totalSend;
+          document.getElementById('statNextReceive').textContent = nextReceive;
+          document.getElementById('statNextSend').textContent = nextSend;
+
+          document.getElementById('statAnnualLabel').textContent = 'หนังสือประจำปี พ.ศ. ' + data.currentYearBE;
+          document.getElementById('statAnnualTotal').textContent = data.yearlyTotal;
+          document.getElementById('statAnnualBreakdown').textContent =
+            'รับ ' + data.yearlyReceive + ' เรื่อง | ส่ง ' + data.yearlySend + ' เรื่อง';
+          document.getElementById('chartYearLabel').textContent = data.currentYearBE;
+
+          renderChart(data.monthlyReceive || [], data.monthlySend || []);
+          recentItems = data.recentDocuments || [];
+          renderRecentTable();
+        } catch (err) {
+          App.showToast(err.message, 'error');
+        }
+      }
+
+      function renderChart(mRec, mSnd) {
+        var chart = document.getElementById('monthlyChart');
+        var maxVal = Math.max(1, Math.max.apply(null, mRec.concat(mSnd)));
+        chart.innerHTML = App.THAI_MONTHS_SHORT.map(function (label, idx) {
+          var rVal = mRec[idx] || 0;
+          var sVal = mSnd[idx] || 0;
+          var rH = Math.max(3, Math.round((rVal / maxVal) * 118));
+          var sH = Math.max(3, Math.round((sVal / maxVal) * 118));
+          return [
+            '<div class="bar-col" title="' + label + ': รับ ' + rVal + ' / ส่ง ' + sVal + '">',
+            '  <div class="bar-pair">',
+            '    <div class="bar-item receive" style="height:' + (rVal ? rH : 3) + 'px;"></div>',
+            '    <div class="bar-item send" style="height:' + (sVal ? sH : 3) + 'px;"></div>',
+            '  </div>',
+            '  <span class="bar-label">' + label + '</span>',
+            '</div>'
+          ].join('');
+        }).join('');
+      }
+
+      function renderRecentTable() {
+        var tbody = document.getElementById('recentDocsBody');
+        if (recentItems.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state">ยังไม่มีรายการหนังสือในระบบ</td></tr>';
+          return;
+        }
+        tbody.innerHTML = recentItems.map(function (r) {
+          var isSend = r.DOC_TYPE === 'SEND';
+          var typeBadge = isSend
+            ? '<span class="badge badge-send">หนังสือส่ง</span>'
+            : '<span class="badge badge-receive">หนังสือรับ</span>';
+          var files = App.parseFileUrls(r.FILE_URL);
+          var fileBtn = files.length > 0
+            ? '<button type="button" class="btn btn-sm btn-secondary" data-preview="' + App.escapeHtml(r.ID) + '">ดูไฟล์ (' + files.length + ')</button>'
+            : '<span style="color:var(--text-muted);font-size:12.5px;">-</span>';
+
+          return [
+            '<tr>',
+            '  <td>' + typeBadge + '</td>',
+            '  <td class="reg-no">' + App.escapeHtml(r.REGISTER_NO) + '</td>',
+            '  <td>' + App.formatThaiDate(r.ACTION_DATE || r.BOOK_DATE) + '</td>',
+            '  <td>' + App.escapeHtml(r.BOOK_FROM) + '</td>',
+            '  <td class="subject-cell"><div class="subject-title">' + App.escapeHtml(r.SUBJECT) + '</div></td>',
+            '  <td>' + App.escapeHtml(r.BOOK_TO) + '</td>',
+            '  <td>' + App.getStatusBadge(r.STATUS) + '</td>',
+            '  <td>' + fileBtn + '</td>',
+            '</tr>'
+          ].join('');
+        }).join('');
+
+        tbody.querySelectorAll('[data-preview]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var item = recentItems.find(function (x) { return x.ID === btn.getAttribute('data-preview'); });
+            if (item) App.openFilePreview(item.FILE_URL, 'เอกสารแนบ: ' + item.REGISTER_NO);
+          });
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', async function () {
+        await App.initShell('dashboard');
+        yearSelect.addEventListener('change', loadDashboard);
+
+        document.getElementById('quickAddReceiveBtn').addEventListener('click', function () {
+          App.openDocModal({ docType: 'RECEIVE', nextRegisterNo: nextReceive, onSaved: loadDashboard });
+        });
+        document.getElementById('quickAddSendBtn').addEventListener('click', function () {
+          App.openDocModal({ docType: 'SEND', nextRegisterNo: nextSend, onSaved: loadDashboard });
+        });
+
+        loadDashboard();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ค้นหาหนังสือ | ระบบทะเบียนหนังสือรับ-ส่ง</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="appTopbar"></header>
+
+  <div class="app-shell">
+    <aside id="appSidebar"></aside>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div class="page-header-text">
+          <h2>ค้นหาหนังสือทั้งหมด</h2>
+          <p>ค้นหาข้อมูลข้ามทั้งทะเบียนหนังสือรับและทะเบียนหนังสือส่งในหน้าเดียว</p>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">เงื่อนไขการค้นหา</h3>
+        </div>
+        <div class="card-body">
+          <form id="globalSearchForm" class="filter-grid">
+            <div class="form-group">
+              <label class="form-label">คำค้นหา (เลขทะเบียน / เรื่อง / หน่วยงาน / หมายเหตุ)</label>
+              <input type="text" id="gsKeyword" class="form-control" placeholder="พิมพ์คำค้นหา...">
+            </div>
+            <div class="form-group">
+              <label class="form-label">ประเภทหนังสือ</label>
+              <select id="gsDocType" class="form-control">
+                <option value="ALL">ทั้งหมด (รับ + ส่ง)</option>
+                <option value="RECEIVE">หนังสือรับเท่านั้น</option>
+                <option value="SEND">หนังสือส่งเท่านั้น</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">สถานะ</label>
+              <select id="gsStatus" class="form-control">
+                <option value="">ทุกสถานะ</option>
+                <option value="รอดำเนินการ">รอดำเนินการ</option>
+                <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
+                <option value="เสร็จสิ้น">เสร็จสิ้น</option>
+                <option value="จัดเก็บแล้ว">จัดเก็บแล้ว</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">วันที่รับ/ส่ง (ตั้งแต่)</label>
+              <input type="date" id="gsDateFrom" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">วันที่รับ/ส่ง (ถึง)</label>
+              <input type="date" id="gsDateTo" class="form-control">
+            </div>
+            <div class="form-group" style="flex-direction:row;gap:8px;align-items:center;">
+              <button type="submit" class="btn btn-primary" style="flex:1;">ค้นหา</button>
+              <button type="button" class="btn btn-secondary" id="gsResetBtn">ล้างค่า</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">ผลการค้นหา</h3>
+          <span class="badge badge-archived" id="gsCountBadge">0 รายการ</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ประเภท</th>
+                <th>เลขทะเบียน</th>
+                <th>วันที่รับ/ส่ง</th>
+                <th>หนังสือจาก</th>
+                <th>ชื่อเรื่อง</th>
+                <th>หนังสือถึง</th>
+                <th>สถานะ</th>
+                <th>ไฟล์แนบ</th>
+              </tr>
+            </thead>
+            <tbody id="gsTableBody">
+              <tr><td colspan="8" class="empty-state">กำลังโหลดข้อมูล...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    (function () {
+      var results = [];
+
+      async function runSearch() {
+        var tbody = document.getElementById('gsTableBody');
+        tbody.innerHTML = '<tr><td colspan="8" class="empty-state">กำลังค้นหา...</td></tr>';
+
+        try {
+          results = await App.callApi('searchDocuments', {
+            keyword: document.getElementById('gsKeyword').value.trim(),
+            docType: document.getElementById('gsDocType').value,
+            status: document.getElementById('gsStatus').value,
+            dateFrom: document.getElementById('gsDateFrom').value,
+            dateTo: document.getElementById('gsDateTo').value
+          });
+          document.getElementById('gsCountBadge').textContent = results.length + ' รายการ';
+          renderResults();
+        } catch (err) {
+          App.showToast(err.message, 'error');
+        }
+      }
+
+      function renderResults() {
+        var tbody = document.getElementById('gsTableBody');
+        if (results.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state">ไม่พบหนังสือที่ตรงกับเงื่อนไข</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = results.map(function (r) {
+          var isSend = r.DOC_TYPE === 'SEND';
+          var typeBadge = isSend
+            ? '<span class="badge badge-send">หนังสือส่ง</span>'
+            : '<span class="badge badge-receive">หนังสือรับ</span>';
+          var files = App.parseFileUrls(r.FILE_URL);
+          var fileBtn = files.length > 0
+            ? '<button type="button" class="btn btn-sm btn-secondary" data-preview="' + App.escapeHtml(r.ID) + '">ดูไฟล์ (' + files.length + ')</button>'
+            : '<span style="color:var(--text-muted);font-size:12.5px;">ไม่มีไฟล์</span>';
+
+          return [
+            '<tr>',
+            '  <td>' + typeBadge + '</td>',
+            '  <td class="reg-no">' + App.escapeHtml(r.REGISTER_NO) + '</td>',
+            '  <td>' + App.formatThaiDate(r.ACTION_DATE || r.BOOK_DATE) + '</td>',
+            '  <td>' + App.escapeHtml(r.BOOK_FROM) + '</td>',
+            '  <td class="subject-cell"><div class="subject-title">' + App.escapeHtml(r.SUBJECT) + '</div>' +
+                 (r.REMARK ? '<div class="subject-remark">หมายเหตุ: ' + App.escapeHtml(r.REMARK) + '</div>' : '') + '</td>',
+            '  <td>' + App.escapeHtml(r.BOOK_TO) + '</td>',
+            '  <td>' + App.getStatusBadge(r.STATUS) + '</td>',
+            '  <td>' + fileBtn + '</td>',
+            '</tr>'
+          ].join('');
+        }).join('');
+
+        tbody.querySelectorAll('[data-preview]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var item = results.find(function (x) { return x.ID === btn.getAttribute('data-preview'); });
+            if (item) App.openFilePreview(item.FILE_URL, 'เอกสารแนบ: ' + item.REGISTER_NO);
+          });
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', async function () {
+        await App.initShell('search');
+        document.getElementById('globalSearchForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          runSearch();
+        });
+        document.getElementById('gsResetBtn').addEventListener('click', function () {
+          document.getElementById('globalSearchForm').reset();
+          runSearch();
+        });
+        runSearch();
+      });
+    })();
+  </script>
+</body>
+</html>

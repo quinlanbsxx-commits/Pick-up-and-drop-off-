@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ตั้งค่าระบบ | ระบบทะเบียนหนังสือรับ-ส่ง</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="appTopbar"></header>
+
+  <div class="app-shell">
+    <aside id="appSidebar"></aside>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div class="page-header-text">
+          <h2>ตั้งค่าระบบและเชื่อมต่อ Google Apps Script</h2>
+          <p>จัดการการเชื่อมต่อ Web App API, รูปแบบเลขทะเบียน และประวัติการใช้งาน (LOGS)</p>
+        </div>
+      </div>
+
+      <!-- Connection to Google Apps Script Web App -->
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">การเชื่อมต่อ Backend (Google Apps Script Web App)</h3>
+          <span id="connectionStatusBadge" class="badge badge-pending">Demo Mode</span>
+        </div>
+        <div class="card-body">
+          <div class="alert alert-info">
+            หากยังไม่ได้กรอก URL ของ Google Apps Script Web App ระบบจะทำงานใน <strong>Demo Mode</strong> บนเบราว์เซอร์เพื่อให้ทดลองใช้งานได้ทันที
+            เมื่อต้องการเชื่อมกับ Google Sheets และ Google Drive จริง ให้วาง Web App URL (ลงท้ายด้วย <code>/exec</code>) ด้านล่างแล้วกดบันทึก
+          </div>
+          <form id="gasConnectionForm" class="filter-grid">
+            <div class="form-group" style="grid-column:span 2;">
+              <label class="form-label">Google Apps Script Web App URL</label>
+              <input type="url" id="gasUrlInput" class="form-control" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+            </div>
+            <div class="form-group" style="flex-direction:row;gap:8px;align-items:center;">
+              <button type="submit" class="btn btn-primary">บันทึก URL & ทดสอบเชื่อมต่อ</button>
+              <button type="button" class="btn btn-secondary" id="switchDemoBtn">สลับเป็น Demo Mode</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- System & Running Number Settings -->
+      <section class="card" id="systemSettingsCard">
+        <div class="card-header">
+          <h3 class="card-title">ตั้งค่าหน่วยงานและเลขทะเบียนอัตโนมัติ (ชีต SETTINGS)</h3>
+        </div>
+        <div class="card-body">
+          <form id="systemSettingsForm" class="form-grid">
+            <div class="form-group">
+              <label class="form-label">ชื่อหน่วยงาน</label>
+              <input type="text" id="setOrgName" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">ปี พ.ศ. ปัจจุบัน</label>
+              <input type="text" id="setYearBE" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">คำนำหน้าเลขทะเบียนรับ</label>
+              <input type="text" id="setRecPrefix" class="form-control" placeholder="เช่น ร- หรือเว้นว่าง">
+            </div>
+            <div class="form-group">
+              <label class="form-label">เลขลำดับถัดไป (หนังสือรับ)</label>
+              <input type="number" min="1" id="setRecNext" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">คำนำหน้าเลขทะเบียนส่ง</label>
+              <input type="text" id="setSendPrefix" class="form-control" placeholder="เช่น ส- หรือ ศธ-">
+            </div>
+            <div class="form-group">
+              <label class="form-label">เลขลำดับถัดไป (หนังสือส่ง)</label>
+              <input type="number" min="1" id="setSendNext" class="form-control" required>
+            </div>
+            <div class="form-group full-width">
+              <label class="form-label">Google Drive Folder ID (สำหรับเก็บไฟล์แนบ)</label>
+              <input type="text" id="setDriveFolder" class="form-control" placeholder="เว้นว่างเพื่อให้ Apps Script สร้างโฟลเดอร์ให้อัตโนมัติ">
+            </div>
+            <div class="form-group full-width" style="flex-direction:row;justify-content:flex-end;">
+              <button type="submit" class="btn btn-success">บันทึกการตั้งค่า</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Audit Logs (ชีต LOGS) -->
+      <section class="card" id="logsCard">
+        <div class="card-header">
+          <h3 class="card-title">ประวัติการใช้งานระบบ (ชีต LOGS)</h3>
+          <button type="button" class="btn btn-sm btn-secondary" id="refreshLogsBtn">รีเฟรช</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>เวลา</th>
+                <th>ผู้ใช้งาน</th>
+                <th>การกระทำ</th>
+                <th>เป้าหมาย</th>
+                <th>รายละเอียด</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    (function () {
+      function updateConnectionBadge() {
+        var badge = document.getElementById('connectionStatusBadge');
+        var urlInput = document.getElementById('gasUrlInput');
+        urlInput.value = App.getGasUrl();
+
+        if (App.isLiveMode()) {
+          badge.className = 'badge badge-done';
+          badge.textContent = 'เชื่อมต่อ Google Apps Script';
+        } else {
+          badge.className = 'badge badge-pending';
+          badge.textContent = 'Demo Mode (Local)';
+        }
+      }
+
+      async function loadAdminSections() {
+        try {
+          var sRes = await App.callApi('getSettings', {});
+          var m = sRes.map || {};
+          document.getElementById('setOrgName').value = m.ORG_NAME || '';
+          document.getElementById('setYearBE').value = m.CURRENT_YEAR_BE || '';
+          document.getElementById('setRecPrefix').value = m.RECEIVE_PREFIX || '';
+          document.getElementById('setRecNext').value = m.RECEIVE_NEXT_NO || '1';
+          document.getElementById('setSendPrefix').value = m.SEND_PREFIX || '';
+          document.getElementById('setSendNext').value = m.SEND_NEXT_NO || '1';
+          document.getElementById('setDriveFolder').value = m.DRIVE_FOLDER_ID || '';
+
+          await loadLogs();
+        } catch (err) {
+          App.showToast(err.message, 'error');
+        }
+      }
+
+      async function loadLogs() {
+        var logs = await App.callApi('getLogs', { limit: 60 });
+        var tbody = document.getElementById('logsTableBody');
+        if (!logs || logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="empty-state">ยังไม่มีประวัติการใช้งาน</td></tr>';
+          return;
+        }
+        tbody.innerHTML = logs.map(function (l) {
+          return [
+            '<tr>',
+            '  <td style="white-space:nowrap;">' + App.formatThaiDateTime(l.TIMESTAMP) + '</td>',
+            '  <td>' + App.escapeHtml(l.USERNAME) + '</td>',
+            '  <td><span class="badge badge-archived">' + App.escapeHtml(l.ACTION) + '</span></td>',
+            '  <td>' + App.escapeHtml(l.TARGET_TYPE) + '</td>',
+            '  <td>' + App.escapeHtml(l.DETAIL) + '</td>',
+            '</tr>'
+          ].join('');
+        }).join('');
+      }
+
+      document.addEventListener('DOMContentLoaded', async function () {
+        await App.initShell('settings');
+        updateConnectionBadge();
+        loadAdminSections();
+
+        document.getElementById('gasConnectionForm').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          var url = document.getElementById('gasUrlInput').value.trim();
+          App.setGasUrl(url);
+          updateConnectionBadge();
+          try {
+            await App.callApi('ping', {});
+            App.showToast('เชื่อมต่อ Google Apps Script สำเร็จ!', 'success');
+            await App.initShell('settings');
+            loadAdminSections();
+          } catch (err) {
+            App.showToast(err.message, 'error');
+          }
+        });
+
+        document.getElementById('switchDemoBtn').addEventListener('click', async function () {
+          App.setGasUrl('');
+          updateConnectionBadge();
+          await App.initShell('settings');
+          loadAdminSections();
+          App.showToast('สลับเป็น Demo Mode แล้ว', 'info');
+        });
+
+        document.getElementById('systemSettingsForm').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          try {
+            await App.callApi('updateSettings', {
+              ORG_NAME: document.getElementById('setOrgName').value.trim(),
+              CURRENT_YEAR_BE: document.getElementById('setYearBE').value.trim(),
+              RECEIVE_PREFIX: document.getElementById('setRecPrefix').value.trim(),
+              RECEIVE_NEXT_NO: document.getElementById('setRecNext').value.trim(),
+              SEND_PREFIX: document.getElementById('setSendPrefix').value.trim(),
+              SEND_NEXT_NO: document.getElementById('setSendNext').value.trim(),
+              DRIVE_FOLDER_ID: document.getElementById('setDriveFolder').value.trim()
+            });
+            App.showToast('บันทึกการตั้งค่าระบบเรียบร้อยแล้ว', 'success');
+            App.initShell('settings');
+          } catch (err) {
+            App.showToast(err.message, 'error');
+          }
+        });
+
+        document.getElementById('refreshLogsBtn').addEventListener('click', loadLogs);
+      });
+    })();
+  </script>
+</body>
+</html>
